@@ -1,7 +1,7 @@
 from math import log, inf, isclose
 
 
-def decode(initial, transition, emission, observations):
+def decode(initial, transition, emission, observations, *, allow_missing=False):
     states = sorted(initial)
     if not states:
         raise ValueError("empty model")
@@ -40,7 +40,8 @@ def decode(initial, transition, emission, observations):
             back.append(row)
             scores = updated
         for s in states:
-            scores[s] += lp(emission[s].get(obs, 0))
+            if not (allow_missing and obs is None):
+                scores[s] += lp(emission[s].get(obs, 0))
         if max(scores.values()) == -inf:
             raise ValueError(f"impossible observation at {t}")
     else:
