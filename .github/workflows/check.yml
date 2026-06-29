@@ -9,3 +9,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest -v && python3 example.py
+      - run: python3 -m weather train samples/weeks.txt fitted.json --steps 5
+      - run: python3 -m weather --model fitted.json inspect 'UU?U--U'
