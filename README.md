@@ -17,7 +17,7 @@ Try replacing Thursday's U with a dash. Wednesday's real-time estimate stays fix
 
 ## Three different questions
 
-* Filtering conditions on observations up to and including that day. State probabilities are normalized at each step. Adding log normalizers gives the sequence log likelihood.
+* Filtering conditions on observations up to and including that day. State weights are normalized in log space at each step. Adding log normalizers gives the sequence log likelihood.
 * Smoothing walks backward using the filtered distributions and the next day's smoothed probabilities. It also recovers the joint posterior of each adjacent state pair.
 * Viterbi keeps one best predecessor per state in log space. The most probable complete path can differ from choosing the likelier state independently each day. Its joint probability includes both observations and states.
 
@@ -30,7 +30,7 @@ python3 -m weather train samples/weeks.txt fitted.json --steps 5
 python3 -m weather --model fitted.json inspect 'UU?U--U' --json
 ~~~
 
-Each line starts an independent sequence. Baum–Welch accumulates expected starting states, transitions and emissions without connecting Sunday to the next Monday. Missing observations contribute no emission count. An unvisited state keeps its old row. Supply a new output path.
+Each line starts an independent sequence. Baum–Welch accumulates expected starting states, transitions and emissions without connecting Sunday to the next Monday. Missing observations contribute no emission count. For sequences starting with a dash, use the argument separator as in `python3 -m weather inspect -- "-UU"`. An unvisited state keeps its old row. Supply a new output path.
 
 These ten fictional weeks exercise the estimator. Rising likelihood on the training set does not establish predictive skill or even identify which latent state should mean wet. Initialization matters.
 

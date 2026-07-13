@@ -11,6 +11,7 @@ def replace(old, counts):
 
 def train(model, sequences, steps=10):
     """Baum-Welch on independent sequences. Ignore missing emissions in the counts."""
+    sequences = [tuple(seq) for seq in sequences]
     if steps < 0 or not sequences or not all(sequences):
         raise ValueError("supply nonempty sequences and nonnegative steps")
     trace = []

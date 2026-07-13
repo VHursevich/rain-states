@@ -1,1 +1,1 @@
-"""Small discrete hidden Markov models in probability space with scaling."""
+"""Small discrete hidden Markov models in log space."""

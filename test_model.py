@@ -80,3 +80,25 @@ class Inference(unittest.TestCase):
     def test_empty_model(self):
         with self.assertRaises(ValueError):
             Model({}, {}, {})
+
+
+class RarePath(unittest.TestCase):
+    def test_only_rare_path_survives(self):
+        from math import log
+
+        m = Model(
+            {"w": 0.5, "d": 0.5},
+            {"w": {"w": 1, "d": 0}, "d": {"d": 1, "w": 0}},
+            {"w": {"U": 1, "-": 0}, "d": {"U": 0.1, "-": 0.9}},
+        )
+        result = infer(m, "U" * 400 + "-")
+        self.assertAlmostEqual(
+            result.log_likelihood, log(0.5) + 400 * log(0.1) + log(0.9)
+        )
+        self.assertAlmostEqual(result.posterior[0]["d"], 1.0)
+
+    def test_generators(self):
+        samples = ["UU", "U-"]
+        self.assertEqual(
+            train(MODEL, (iter(s) for s in samples), 2), train(MODEL, samples, 2)
+        )

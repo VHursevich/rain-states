@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from math import log, fsum
+from math import log, fsum, exp, inf
 from viterbi import decode
 
 
@@ -57,37 +57,59 @@ def normalize(row):
     return {key: v / total for key, v in row.items()}, total
 
 
+def logsum(values):
+    values = list(values)
+    peak = max(values)
+    if peak == -inf:
+        return -inf
+    return peak + log(fsum(exp(v - peak) for v in values))
+
+
+def logprob(x):
+    return log(x) if x else -inf
+
+
 def infer(model, observations):
-    """Scaled forward pass and pair posteriors, with rows indexed by time."""
+    """Keep conditional weights in log space until returning the public marginals."""
     states = list(model.initial)
-    filtered = []
-    log_likelihood = 0.0
-    prior = model.initial
+    forward = []
+    prior = {s: logprob(v) for s, v in model.initial.items()}
+    moves = {
+        s: {d: logprob(p) for d, p in row.items()}
+        for s, row in model.transition.items()
+    }
+    likelihood = []
     for obs in observations:
-        posterior, z = normalize(
-            {s: prior[s] * model.emission_at(s, obs) for s in states}
-        )
-        log_likelihood += log(z)
-        filtered.append(posterior)
-        prior = {
-            s: fsum(posterior[a] * model.transition[a][s] for a in states)
-            for s in states
-        }
-    if not filtered:
+        joint = {s: prior[s] + logprob(model.emission_at(s, obs)) for s in states}
+        z = logsum(joint.values())
+        if z == -inf:
+            raise ValueError("zero probability observation sequence")
+        likelihood.append(z)
+        filtered = {s: v - z for s, v in joint.items()}
+        forward.append(filtered)
+        prior = {b: logsum(filtered[a] + moves[a][b] for a in states) for b in states}
+    if not forward:
         return Estimate(0, [], [], [])
-    # P(X_t | X_t+1, data through t) is independent of later observations.
-    smooth = [filtered[-1]]
+    smooth = [forward[-1]]
     edges = []
-    for t in range(len(filtered) - 2, -1, -1):
-        joint = {(a, b): 0.0 for a in states for b in states}
+    for t in range(len(forward) - 2, -1, -1):
+        joint = {(a, b): -inf for a in states for b in states}
         for b in states:
-            if not smooth[-1][b]:
+            if smooth[-1][b] == -inf:
                 continue
-            reverse, _ = normalize(
-                {a: filtered[t][a] * model.transition[a][b] for a in states}
-            )
+            reverse = {a: forward[t][a] + moves[a][b] for a in states}
+            z = logsum(reverse.values())
             for a in states:
-                joint[a, b] = reverse[a] * smooth[-1][b]
+                joint[a, b] = reverse[a] - z + smooth[-1][b]
         edges.append(joint)
-        smooth.append({a: fsum(joint[a, b] for b in states) for a in states})
-    return Estimate(log_likelihood, filtered, smooth[::-1], edges[::-1])
+        smooth.append({a: logsum(joint[a, b] for b in states) for a in states})
+
+    def probabilities(rows):
+        return [{s: exp(value) for s, value in row.items()} for row in rows]
+
+    return Estimate(
+        fsum(likelihood),
+        probabilities(forward),
+        probabilities(smooth[::-1]),
+        probabilities(edges[::-1]),
+    )
